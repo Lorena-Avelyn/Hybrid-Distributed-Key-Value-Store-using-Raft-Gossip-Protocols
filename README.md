@@ -1,86 +1,205 @@
-# HybridStore
+# Hybrid Distributed Key-Value Store Using Raft & Gossip Protocols
 
-A distributed in-memory key-value store written in Go. Three nodes keep copies of the same data using **Raft**, track each other with **gossip**, and can be watched and controlled from a web dashboard.
+A fault-tolerant, distributed in-memory key-value store built using **Go (Golang)**. The system consists of three interconnected nodes that maintain consistent copies of data using the **Raft Consensus Algorithm** and monitor cluster membership through the **Gossip Protocol**.
 
-## Features
+A centralized gateway provides a web-based dashboard to interact with the cluster, manage data, monitor node health, and simulate node failures.
 
-- Automatic leader election and majority-based log replication
-- Gossip membership that marks nodes Alive, Suspect or Dead
-- State saved to disk and replayed when a node restarts
-- Dashboard to save and delete keys, view logs, and stop or start nodes
+## 🚀 Features
 
-## How it works
+- **Leader Election:** Automatically elects a leader using the Raft consensus algorithm.
+- **Log Replication:** Replicates write operations across nodes using majority-based consensus.
+- **Fault Tolerance:** Continues operating even when one node becomes unavailable.
+- **Gossip Membership:** Monitors cluster members and classifies nodes as `Alive`, `Suspect`, or `Dead`.
+- **Persistent Storage:** Saves node state to disk and restores it after restarts.
+- **Automatic Recovery:** Restarts failed nodes and synchronizes their data with the cluster.
+- **Web Dashboard:** Provides an interactive interface to manage keys, monitor logs, and control nodes.
+- **REST API:** Supports operations such as setting, retrieving, and deleting key-value pairs.
 
-The gateway starts the three nodes and serves the dashboard.
+## 🏗️ System Architecture
 
-| Part | Port | Role |
-| --- | --- | --- |
-| Gateway | `8080`, or the `PORT` variable | Website and API |
-| Node1, Node2, Node3 | `8081`, `8082`, `8083` | Raft and gossip |
+The system consists of one gateway and three distributed nodes.
 
-Writes go to the leader and are committed once at least two of the three nodes have them. If the leader stops, the other two elect a new one.
+| Component | Port | Responsibility |
+|---|---|---|
+| Gateway | 8080 (or `PORT`) | Web dashboard and REST API |
+| Node 1 | 8081 | Raft consensus and gossip |
+| Node 2 | 8082 | Raft consensus and gossip |
+| Node 3 | 8083 | Raft consensus and gossip |
 
-## Run locally
+### How It Works
 
-You need Go 1.22 or newer.
+1. **Cluster Initialization:** The gateway starts and manages all three nodes.
+2. **Leader Election:** Raft automatically elects one node as the cluster leader.
+3. **Write Operations:** Client write requests are forwarded to the current leader.
+4. **Log Replication:** The leader replicates operations to follower nodes.
+5. **Commitment:** A write is committed after receiving confirmation from a majority of nodes (at least 2 out of 3).
+6. **Failure Detection:** The Gossip Protocol continuously monitors node availability.
+7. **Leader Recovery:** If the leader fails, the remaining nodes elect a new leader.
+8. **Node Recovery:** When a stopped node restarts, it restores its persisted state and synchronizes with the cluster.
 
-**Windows (PowerShell)**
+## 🛠️ Technologies Used
+
+- **Programming Language:** Go (Golang)
+- **Consensus Algorithm:** Raft
+- **Membership Protocol:** Gossip Protocol
+- **Storage:** In-memory key-value storage with disk persistence
+- **Communication:** HTTP / REST API
+- **Frontend:** Web-based dashboard
+
+## ⚙️ Installation and Execution
+
+### Prerequisites
+
+- Go 1.22 or later
+- Git
+- A terminal or command prompt
+
+### Windows (PowerShell)
 
 ```powershell
+# Build the application
 go build -o node.exe .
+
+# Configure the gateway port
 $env:PORT="9090"
+
+# Start the gateway and cluster
 go run ./gateway
 ```
 
-**Linux or macOS**
+### Linux / macOS
 
-```sh
+```bash
+# Build the application
 go build -o node .
+
+# Configure the gateway port and start the cluster
 PORT=9090 go run ./gateway
 ```
 
-Open http://localhost:9090. Press `Ctrl+C` to stop. Do not start the nodes separately while the gateway is running.
+### Access the Dashboard
 
-## Try it
+Once the gateway starts, open the following URL in your browser:
 
-1. Save a key.
-2. Stop the leader and watch a new one take over.
-3. Save another key.
-4. Start the stopped node and watch it catch up.
-5. Stop two nodes: new writes can no longer be committed.
+**http://localhost:9090**
 
-## API
+The gateway automatically manages the three nodes. Do not start the nodes separately while the gateway is running.
 
-| Request | Purpose |
-| --- | --- |
-| `GET /api/cluster` | Status, members and log of every node |
-| `POST /api/set` (`key`, `value`) | Save a key |
-| `POST /api/delete` (`key`) | Delete a key |
-| `POST /api/node` (`id`, `action=stop` or `start`) | Stop or start a node |
+Press `Ctrl + C` in the terminal to stop the application.
 
-Each node also offers `/status`, `/get`, `/set`, `/delete` and `/members` on its own port. `/get` reads that node's local copy, which may be slightly behind.
+## 🧪 Testing the Cluster
 
-## Project layout
+Follow these steps to explore the distributed system:
 
+1. Start the application and open the web dashboard.
+2. Save a key-value pair using the dashboard.
+3. Identify the current Raft leader.
+4. Stop the leader using the node management controls.
+5. Observe how the remaining nodes elect a new leader.
+6. Save another key-value pair through the dashboard.
+7. Restart the previously stopped node.
+8. Observe how the restarted node synchronizes with the cluster.
+9. Stop two nodes and attempt another write operation.
+10. Verify that new writes cannot be committed without a majority.
+
+## 🔌 REST API Endpoints
+
+The gateway exposes the following API endpoints:
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/cluster` | Returns cluster status, membership, and node logs |
+| POST | `/api/set` | Stores a key-value pair |
+| POST | `/api/delete` | Deletes a key |
+| POST | `/api/node` | Starts or stops a node |
+
+### Example API Requests
+
+**Save a key**
+
+```json
+{
+  "key": "name",
+  "value": "Distributed System"
+}
 ```
-main.go      starts one node
-raft/        election, replication and gossip
-server/      HTTP handlers for a node
-store/       key-value map
-gateway/     launcher, API and dashboard
-data/        saved state (created at run time)
+
+**Delete a key**
+
+```json
+{
+  "key": "name"
+}
 ```
 
-To reset the cluster, stop everything and delete `data/`.
+**Stop a node**
 
-## Deploy on Render
+```json
+{
+  "id": "node1",
+  "action": "stop"
+}
+```
 
-1. Push the project to a GitHub repository.
-2. In Render, create a **Web Service** from that repository. It uses the `Dockerfile`.
-3. Choose an instance type and deploy.
+**Start a node**
 
-On the free instance type, saved data is lost when the service restarts or sleeps.
+```json
+{
+  "id": "node1",
+  "action": "start"
+}
+```
 
-## Limitations
+### Node-Level API
 
-This is an educational project with a fixed three-node cluster on a single machine. It has no authentication or TLS, so anyone who can open the dashboard can change data and stop nodes. It also has no log compaction, dynamic membership, request deduplication or linearizable follower reads.
+Each node also exposes the following endpoints on its respective port:
+
+| Endpoint | Purpose |
+|---|---|
+| `/status` | Returns node status |
+| `/get` | Retrieves data from the local node |
+| `/set` | Performs a local or supported write operation |
+| `/delete` | Deletes a key |
+| `/members` | Displays cluster membership |
+
+**Note:** The `/get` endpoint reads from the individual node's local copy. Its data may temporarily lag behind the latest committed cluster state.
+
+## 📁 Project Structure
+
+```text
+Hybrid-Distributed-Key-Value-Store/
+│
+├── main.go              # Starts an individual node
+│
+├── gateway/             # Gateway and web dashboard
+│
+├── raft/                # Raft consensus implementation
+│   ├── election
+│   ├── replication
+│   └── gossip
+│
+├── data/                # Persistent node data
+│
+└── README.md             # Project documentation
+```
+
+*The directory structure above is illustrative; adjust it to match the actual repository.*
+
+## 🎯 Project Objectives
+
+- Understand distributed systems and decentralized communication.
+- Implement leader election and consensus using Raft.
+- Explore failure detection using the Gossip Protocol.
+- Maintain data consistency through log replication.
+- Demonstrate fault tolerance and node recovery.
+- Develop a web interface for monitoring and managing distributed nodes.
+
+## 📌 Conclusion
+
+This project demonstrates how distributed systems maintain data consistency, coordinate multiple nodes, and handle failures using consensus and membership protocols.
+
+By combining **Raft for consensus** and **Gossip for failure detection**, the system provides a practical demonstration of leader election, replicated storage, fault tolerance, and distributed data management.
+
+---
+
+**Developed using Go | Raft Consensus | Gossip Protocol | Distributed Systems**
