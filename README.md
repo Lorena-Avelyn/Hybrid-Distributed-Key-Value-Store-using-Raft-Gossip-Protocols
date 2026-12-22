@@ -4,6 +4,7 @@ A fault-tolerant, distributed in-memory key-value store built using **Go (Golang
 
 A centralized gateway provides a web-based dashboard to interact with the cluster, manage data, monitor node health, and simulate node failures.
 
+
 ## 🚀 Features
 
 - **Leader Election:** Automatically elects a leader using the Raft consensus algorithm.
