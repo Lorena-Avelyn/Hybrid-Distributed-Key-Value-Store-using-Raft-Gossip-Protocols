@@ -68,7 +68,7 @@ $env:PORT="9090"
 go run ./gateway
 ```
 
-### Linux / macOS
+### Linux/macOS
 
 ```bash
 # Build the application
