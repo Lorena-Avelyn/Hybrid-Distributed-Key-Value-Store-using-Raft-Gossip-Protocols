@@ -21,7 +21,7 @@ The system consists of one gateway and three distributed nodes.
 
 | Component | Port | Responsibility |
 |---|---|---|
-| Gateway | 8080 (or `PORT`) | Web dashboard and REST API |
+| Gateway | 9090 (or `PORT`) | Web dashboard and REST API |
 | Node 1 | 8081 | Raft consensus and gossip |
 | Node 2 | 8082 | Raft consensus and gossip |
 | Node 3 | 8083 | Raft consensus and gossip |
