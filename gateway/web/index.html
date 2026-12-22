@@ -1,0 +1,95 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HybridStore cluster</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#09060f;--card:#140f20;--soft:#1c1530;--ink:#f1ecfa;--mute:#a99fc4;--line:#2d2447;--lead:#b794ff;--btn:#7c3aed;--ok:#5eead4;--warn:#fbbf24;--bad:#ff7a90;--hero:linear-gradient(135deg,#3b1480,#09060f 75%)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 Sora,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{background:var(--hero);color:#fff;padding:28px 20px 72px}
+.in{max-width:1080px;margin:0 auto}
+.top{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+h1{font-size:26px;line-height:1.2;letter-spacing:-.02em;margin:0}header p{color:#aab6d3;margin:4px 0 0}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:99px;background:#ffffff1a;font-weight:600;font-size:13px}
+.pill i{width:9px;height:9px;border-radius:50%;background:var(--mute)}.pill.good i{background:#55d6b0}.pill.mid i{background:#f2b84b}.pill.bad i{background:#ff8a80}
+main{max-width:1080px;margin:-48px auto 0;padding:0 20px 64px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.card,.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 3px #0f1a3014}
+.stat{padding:14px 18px}.stat span{display:block;color:var(--mute);font-size:12px}.stat b{font-size:22px}
+.grid{display:grid;grid-template-columns:1.25fr 1fr;gap:14px;margin-top:14px}.col{display:grid;gap:14px;align-content:start}
+.card{padding:18px}h2{font-size:15px;margin:0 0 12px}.sub{color:var(--mute);margin:-8px 0 12px;font-size:13px}
+.stage{position:relative;height:370px}svg{position:absolute;inset:0;width:100%;height:100%}
+line{stroke:var(--line);stroke-width:2}line.beat{stroke:var(--lead);stroke-dasharray:4 14;animation:b .7s linear infinite}
+@keyframes b{from{stroke-dashoffset:18}to{stroke-dashoffset:0}}@media(prefers-reduced-motion:reduce){line.beat{animation:none}}
+.node{position:absolute;width:min(44%,200px);transform:translateX(-50%);background:var(--soft);border:1px solid var(--line);border-top:4px solid var(--mute);border-radius:10px;padding:10px 14px 12px}
+.node.Leader{border-color:var(--lead);box-shadow:0 0 0 3px color-mix(in srgb,var(--lead) 18%,transparent)}.node.Follower{border-top-color:var(--ok)}.node.Candidate{border-top-color:var(--warn)}.node.Down{border-style:dashed;border-top-color:var(--bad)}
+.node b{font-size:16px}.node .r{font-size:12px;font-weight:600;color:var(--mute)}.node.Leader .r{color:var(--lead)}.node p{font-size:12px;margin:2px 0 8px;color:var(--mute)}
+input,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 14px}
+button{cursor:pointer;font-weight:600}button:hover{border-color:var(--lead);color:var(--lead)}
+input:focus-visible,button:focus-visible{outline:2px solid var(--lead);outline-offset:2px}
+form{display:grid;gap:10px}form button,form button:hover{background:var(--btn);border-color:var(--btn);color:#fff}form button:hover{filter:brightness(1.1)}
+#msg{color:var(--mute);margin:10px 0 0;min-height:22px}
+.wrap{overflow-x:auto;margin:0 -18px -18px}table{width:100%;border-collapse:collapse}
+td,th{text-align:left;padding:9px 18px;border-top:1px solid var(--line)}th{background:var(--soft);color:var(--mute);font-size:12px;font-weight:600}
+tr:hover td{background:var(--soft)}td button{padding:3px 10px;font-size:12px}
+.Alive,.Suspect,.Dead{font-weight:600}.Alive{color:var(--ok)}.Suspect{color:var(--warn)}.Dead{color:var(--bad)}
+@media(max-width:820px){.stats{grid-template-columns:1fr 1fr}.grid{grid-template-columns:1fr}}
+</style></head><body>
+<header><div class="in"><div class="top"><div><h1>HybridStore cluster</h1><p>Three Raft nodes with gossip membership. Stop the leader and watch a new one get elected.</p></div>
+<span class="pill" id="pill"><i></i><span id="ptxt">Connecting</span></span></div></div></header>
+<main>
+<div class="stats"><div class="stat"><span>Leader</span><b id="sLead">None</b></div><div class="stat"><span>Current term</span><b id="sTerm">0</b></div>
+<div class="stat"><span>Commit index</span><b id="sCommit">-1</b></div><div class="stat"><span>Nodes online</span><b id="sOn">0 of 3</b></div></div>
+<div class="grid"><div class="col">
+<div class="card"><h2>Cluster</h2><div class="stage"><svg id="links" viewBox="0 0 100 100" preserveAspectRatio="none"></svg><div id="nodes"></div></div></div>
+<div class="card"><h2>Gossip view</h2><p class="sub">How each running node (row) sees every member (column).</p><div class="wrap"><table id="gos"></table></div></div>
+<div class="card"><h2>Recent log entries</h2><div class="wrap"><table id="log"></table></div></div>
+</div><div class="col">
+<div class="card"><h2>Write to the store</h2><form id="f"><input id="k" placeholder="Key" required aria-label="Key"><input id="v" placeholder="Value" aria-label="Value"><button>Save key</button></form><p id="msg" role="status"></p></div>
+<div class="card"><h2>Committed data</h2><div class="wrap"><table id="kv"></table></div></div>
+</div></div></main>
+<script>
+const $=i=>document.getElementById(i),pos=[[50,2],[22,60],[78,60]];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const row=(a,t='td')=>'<tr>'+a.map(x=>`<${t}>${x}</${t}>`).join('')+'</tr>';
+async function post(path,data){
+  try{const r=await fetch(path,{method:'POST',body:new URLSearchParams(data)});return [r.ok,(await r.text()).trim()]}
+  catch{return [false,'Cannot reach the server.']}
+}
+function draw(ns){
+  const lead=ns.findIndex(n=>n.status?.State==='Leader'),on=ns.filter(n=>n.status).length;
+  $('sLead').textContent=lead>=0?ns[lead].id:'None';
+  $('sTerm').textContent=Math.max(0,...ns.map(n=>+(n.status?.['Current Term']||0)));
+  $('sCommit').textContent=lead>=0?ns[lead].status['Commit Index']:'-1';
+  $('sOn').textContent=on+' of 3';
+  const h=lead>=0&&on>=2?['good','Healthy']:on>=2?['mid','Electing a leader']:['bad','No majority'];
+  $('pill').className='pill '+h[0];$('ptxt').textContent=h[1];
+  $('links').innerHTML=[[0,1],[0,2],[1,2]].map(([a,b])=>{
+    if(b===lead)[a,b]=[b,a];
+    const beat=a===lead&&ns[b].status;
+    return `<line class="${beat?'beat':''}" vector-effect="non-scaling-stroke" x1="${pos[a][0]}" y1="${pos[a][1]+15}" x2="${pos[b][0]}" y2="${pos[b][1]+15}"/>`}).join('');
+  $('nodes').innerHTML=ns.map((n,i)=>{const s=n.status,st=s?s.State:'Down';
+    return `<div class="node ${st}" style="left:${pos[i][0]}%;top:${pos[i][1]}%"><b>${n.id}</b> <span class="r">${st}</span>
+    <p>${s?`Term ${esc(s['Current Term'])}, commit ${esc(s['Commit Index'])}`:'Not running'}</p>
+    <button data-id="${n.id}" data-a="${s?'stop':'start'}">${s?'Stop':'Start'} node</button></div>`}).join('');
+  const best=ns.filter(n=>n.status&&n.disk).sort((a,b)=>(b.status.State==='Leader')-(a.status.State==='Leader')||b.disk.commitIndex-a.disk.commitIndex)[0]?.disk;
+  const log=best?.log||[],ci=best?.commitIndex??-1,kv=new Map();
+  log.slice(0,ci+1).forEach(e=>e.command==='DELETE'?kv.delete(e.key):kv.set(e.key,e.value));
+  $('kv').innerHTML=row(['Key','Value',''],'th')+[...kv].map(([k,v])=>row([esc(k),esc(v),`<button data-del="${esc(k)}">Delete key</button>`])).join('')+(kv.size?'':row(['No keys yet. Save one above.','','']));
+  $('log').innerHTML=row(['Index','Term','Command','Key','State'],'th')+log.map((e,i)=>row([i,e.term,esc(e.command),esc(e.key),i<=ci?'Committed':'Pending'])).slice(-10).reverse().join('');
+  $('gos').innerHTML=row(['Node',...ns.map(n=>n.id)],'th')+ns.map(n=>row([n.id,...ns.map(o=>{
+    const m=n.members?.find(m=>m.id===o.id);return m?`<span class="${esc(m.status)}">${esc(m.status)}</span>`:'No data'})])).join('');
+}
+async function refresh(){
+  try{draw(await (await fetch('/api/cluster')).json())}catch{$('msg').textContent='Cannot reach the server. Retrying.'}
+}
+async function loop(){await refresh();setTimeout(loop,1000)}
+$('f').onsubmit=async e=>{e.preventDefault();$('msg').textContent='Saving…';
+  const [ok,t]=await post('/api/set',{key:$('k').value,value:$('v').value});
+  $('msg').textContent=ok?'Saved key.':t;refresh()};
+document.addEventListener('pointerdown',async e=>{const d=e.target.dataset;if(!d)return;
+  if(d.id)await post('/api/node',{id:d.id,action:d.a});
+  else if(d.del!==undefined){const [ok,t]=await post('/api/delete',{key:d.del});$('msg').textContent=ok?'Deleted key.':t}
+  else return;refresh()});
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&(e.target.dataset.id||e.target.dataset.del!==undefined)){e.preventDefault();e.target.dispatchEvent(new Event('pointerdown',{bubbles:true}))}});
+loop();
+</script></body></html>
