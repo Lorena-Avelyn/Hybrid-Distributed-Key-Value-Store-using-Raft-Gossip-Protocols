@@ -4,6 +4,10 @@ A fault-tolerant, distributed in-memory key-value store built using **Go (Golang
 
 A centralized gateway provides a web-based dashboard to interact with the cluster, manage data, monitor node health, and simulate node failures.
 
+## Team members
+  Swetha A
+  Anisha V
+  Lorena Avelyn R
 
 ## 🚀 Features
 
